@@ -82,3 +82,7 @@ def get_absolute_url(self):
     if self.content_object:
         return self.content_object.get_absolute_url()
     return '#'
+def mark_as_read(self):
+    if not self.is_read:
+        self.is_read = True
+        self.save(update_fields=['is_read'])
