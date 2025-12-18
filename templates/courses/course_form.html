@@ -1,0 +1,313 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}{% if form.instance.pk %}Edit{% else %}Create New{% endif %} Course - {{ block.super }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-container {
+        background: #fff;
+        border-radius: 10px;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+        padding: 2rem;
+    }
+    
+    .form-header {
+        border-bottom: 1px solid #eee;
+        padding-bottom: 1rem;
+        margin-bottom: 2rem;
+    }
+    
+    .form-section {
+        margin-bottom: 2rem;
+        padding: 1.5rem;
+        background: #f9f9f9;
+        border-radius: 8px;
+        border-left: 4px solid #4e73df;
+    }
+    
+    .form-section h5 {
+        color: #4e73df;
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-label {
+        font-weight: 600;
+        color: #5a5c69;
+    }
+    
+    .required-field::after {
+        content: " *";
+        color: #e74a3b;
+    }
+    
+    .preview-image {
+        max-width: 200px;
+        max-height: 150px;
+        margin-top: 10px;
+        border-radius: 4px;
+        border: 1px solid #ddd;
+        padding: 5px;
+        display: none;
+    }
+    
+    .btn-submit {
+        padding: 0.5rem 2rem;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+    }
+    
+    .date-input-group {
+        position: relative;
+    }
+    
+    .date-input-group i {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #6c757d;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="form-container">
+                <div class="form-header">
+                    <h2 class="h4 mb-0">
+                        <i class="fas fa-{% if form.instance.pk %}edit{% else %}plus-circle{% endif %} me-2"></i>
+                        {% if form.instance.pk %}
+                            Edit Course
+                        {% else %}
+                            Create New Course
+                        {% endif %}
+                    </h2>
+                    <p class="text-muted mb-0">Fill in the details below to {% if form.instance.pk %}update{% else %}create{% endif %} your course</p>
+                </div>
+                
+                <form method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            <i class="fas fa-exclamation-circle me-2"></i>
+                            {% for error in form.non_field_errors %}
+                                {{ error }}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    
+                    <!-- Basic Information Section -->
+                    <div class="form-section">
+                        <h5><i class="fas fa-info-circle me-2"></i>Basic Information</h5>
+                        
+                        <div class="mb-4">
+                            <label for="{{ form.title.id_for_label }}" class="form-label {% if form.title.field.required %}required-field{% endif %}">
+                                {{ form.title.label }}
+                            </label>
+                            {{ form.title }}
+                            {% if form.title.help_text %}
+                                <small class="form-text text-muted">{{ form.title.help_text }}</small>
+                            {% endif %}
+                            {% if form.title.errors %}
+                                <div class="invalid-feedback d-block">
+                                    <i class="fas fa-exclamation-circle me-1"></i>
+                                    {{ form.title.errors|join:", " }}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label for="{{ form.description.id_for_label }}" class="form-label {% if form.description.field.required %}required-field{% endif %}">
+                                {{ form.description.label }}
+                            </label>
+                            {{ form.description }}
+                            <div class="form-text">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Provide a detailed description of what students will learn in this course.
+                            </div>
+                            {% if form.description.errors %}
+                                <div class="invalid-feedback d-block">
+                                    <i class="fas fa-exclamation-circle me-1"></i>
+                                    {{ form.description.errors|join:", " }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Course Media Section -->
+                    <div class="form-section">
+                        <h5><i class="fas fa-image me-2"></i>Course Media</h5>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="{{ form.thumbnail.id_for_label }}" class="form-label {% if form.thumbnail.field.required %}required-field{% endif %}">
+                                        {{ form.thumbnail.label }}
+                                    </label>
+                                    <div class="custom-file">
+                                        {{ form.thumbnail }}
+                                        <label class="custom-file-label" for="{{ form.thumbnail.id_for_label }}">Choose file</label>
+                                    </div>
+                                    <div class="form-text">
+                                        <i class="fas fa-info-circle me-1"></i>
+                                        Upload a high-quality image that represents your course. Recommended size: 800x450 pixels.
+                                    </div>
+                                    {% if form.thumbnail.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            <i class="fas fa-exclamation-circle me-1"></i>
+                                            {{ form.thumbnail.errors|join:", " }}
+                                        </div>
+                                    {% endif %}
+                                    {% if form.instance.thumbnail %}
+                                        <img src="{{ form.instance.thumbnail.url }}" alt="Current thumbnail" class="img-thumbnail mt-2" style="max-height: 100px;">
+                                    {% endif %}
+                                    <img id="thumbnail-preview" src="#" alt="Preview" class="preview-image" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Schedule Section -->
+                    <div class="form-section">
+                        <h5><i class="far fa-calendar-alt me-2"></i>Schedule</h5>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3 date-input-group">
+                                    <label for="{{ form.start_date.id_for_label }}" class="form-label {% if form.start_date.field.required %}required-field{% endif %}">
+                                        {{ form.start_date.label }}
+                                    </label>
+                                    {{ form.start_date }}
+                                    <i class="far fa-calendar"></i>
+                                    {% if form.start_date.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            <i class="fas fa-exclamation-circle me-1"></i>
+                                            {{ form.start_date.errors|join:", " }}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3 date-input-group">
+                                    <label for="{{ form.end_date.id_for_label }}" class="form-label {% if form.end_date.field.required %}required-field{% endif %}">
+                                        {{ form.end_date.label }}
+                                    </label>
+                                    {{ form.end_date }}
+                                    <i class="far fa-calendar"></i>
+                                    {% if form.end_date.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            <i class="fas fa-exclamation-circle me-1"></i>
+                                            {{ form.end_date.errors|join:", " }}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Status Section -->
+                    <div class="form-section">
+                        <h5><i class="fas fa-toggle-on me-2"></i>Course Status</h5>
+                        
+                        <div class="form-check form-switch mb-3">
+                            {{ form.is_active }}
+                            <label class="form-check-label" for="{{ form.is_active.id_for_label }}">
+                                <strong>Make this course active</strong>
+                            </label>
+                            <div class="form-text">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Inactive courses won't be visible to students.
+                            </div>
+                            {% if form.is_active.errors %}
+                                <div class="invalid-feedback d-block">
+                                    <i class="fas fa-exclamation-circle me-1"></i>
+                                    {{ form.is_active.errors|join:", " }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Form Actions -->
+                    <div class="d-flex justify-content-between align-items-center mt-5 pt-3 border-top">
+                        <a href="{% if form.instance.pk %}{% url 'courses:detail' slug=form.instance.slug %}{% else %}{% url 'dashboard:teacher_dashboard' %}{% endif %}" 
+                           class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left me-1"></i>
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary btn-submit">
+                            <i class="fas fa-save me-1"></i>
+                            {% if form.instance.pk %}
+                                Update Course
+                            {% else %}
+                                Create Course
+                            {% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Activate Bootstrap form validation
+    (function () {
+        'use strict';
+        
+        // Fetch all the forms we want to apply custom Bootstrap validation styles to
+        var forms = document.querySelectorAll('.needs-validation');
+        
+        // Loop over them and prevent submission
+        Array.prototype.slice.call(forms).forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                if (!form.checkValidity()) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
+                form.classList.add('was-validated');
+            }, false);
+        });
+        
+        // Preview uploaded image
+        function readURL(input) {
+            if (input.files && input.files[0]) {
+                var reader = new FileReader();
+                var preview = document.getElementById('thumbnail-preview');
+                
+                reader.onload = function(e) {
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                }
+                
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+        
+        // Update file input label
+        document.querySelector('.custom-file-input').addEventListener('change', function(e) {
+            var fileName = e.target.files[0] ? e.target.files[0].name : 'Choose file';
+            var nextSibling = e.target.nextElementSibling;
+            nextSibling.innerText = fileName;
+            
+            // Show preview if image
+            if (e.target.files[0] && e.target.files[0].type.match('image.*')) {
+                readURL(e.target);
+            }
+        });
+        
+        // Initialize datepickers
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set minimum dates
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('{{ form.start_date.id_for_label }}').min = today;
+            document.getElementById('{{ form.end_date.id_for_label }}').min = today;
+        });
+    })();
+</script>
+{% endblock %}

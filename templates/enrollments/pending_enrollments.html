@@ -1,0 +1,276 @@
+{% extends 'base.html' %}
+
+{% block title %}Demandes d'inscription en attente{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1>Demandes d'inscription en attente</h1>
+                <a href="{% url 'dashboard:teacher_dashboard' %}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i> Retour au tableau de bord
+                </a>
+            </div>
+            
+            {% if enrollments %}
+                <div class="card">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Étudiant</th>
+                                    <th>Cours</th>
+                                    <th>Date de la demande</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for enrollment in enrollments %}
+                                    <tr data-enrollment-id="{{ enrollment.id }}">
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                {% if enrollment.student.profile_picture %}
+                                                    <img src="{{ enrollment.student.profile_picture.url }}" 
+                                                         alt="{{ enrollment.student.get_full_name }}"
+                                                         class="rounded-circle me-2" 
+                                                         width="40" 
+                                                         height="40"
+                                                         style="object-fit: cover;">
+                                                {% else %}
+                                                    <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-2" 
+                                                         style="width: 40px; height: 40px;">
+                                                        <i class="fas fa-user"></i>
+                                                    </div>
+                                                {% endif %}
+                                                <div>
+                                                    <div class="fw-bold">{{ enrollment.student.get_full_name|default:enrollment.student.username }}</div>
+                                                    <small class="text-muted">{{ enrollment.student.email }}</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <a href="{% url 'courses:detail' slug=enrollment.course.slug %}" 
+                                               class="text-decoration-none">
+                                                {{ enrollment.course.title }}
+                                            </a>
+                                            <div class="text-muted small">
+                                                <i class="fas fa-calendar-alt me-1"></i>
+                                                {{ enrollment.course.start_date|date:"d/m/Y" }} - {{ enrollment.course.end_date|date:"d/m/Y" }}
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {{ enrollment.enrolled_at|date:"d/m/Y à H:i" }}
+                                        </td>
+                                        <td class="text-end">
+                                            <div class="btn-group" role="group">
+                                                <button type="button" 
+                                                        class="btn btn-sm btn-success accept-enrollment"
+                                                        data-enrollment-id="{{ enrollment.id }}">
+                                                    <i class="fas fa-check"></i> Accepter
+                                                </button>
+                                                <button type="button" 
+                                                        class="btn btn-sm btn-outline-danger reject-enrollment"
+                                                        data-enrollment-id="{{ enrollment.id }}">
+                                                    <i class="fas fa-times"></i> Refuser
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Pagination -->
+                {% if is_paginated %}
+                    <nav class="mt-4">
+                        <ul class="pagination justify-content-center">
+                            {% if page_obj.has_previous %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page=1">&laquo; Première</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Précédent</a>
+                                </li>
+                            {% endif %}
+                            
+                            {% for num in page_obj.paginator.page_range %}
+                                {% if page_obj.number == num %}
+                                    <li class="page-item active">
+                                        <span class="page-link">{{ num }}</span>
+                                    </li>
+                                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                                    </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if page_obj.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ page_obj.next_page_number }}">Suivant</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}">Dernière &raquo;</a>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                {% endif %}
+                
+            {% else %}
+                <div class="alert alert-info">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-info-circle me-3" style="font-size: 2rem;"></i>
+                        <div>
+                            <h5 class="alert-heading mb-1">Aucune demande en attente</h5>
+                            <p class="mb-0">Vous n'avez aucune demande d'inscription en attente pour le moment.</p>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript pour gérer les actions d'acceptation/refus -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Fonction pour mettre à jour le statut d'une inscription
+    function updateEnrollmentStatus(enrollmentId, newStatus) {
+        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const url = `/cours/api/enrollments/${enrollmentId}/status/`;
+        
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrftoken,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({
+                status: newStatus
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                // Mettre à jour l'interface utilisateur
+                const row = document.querySelector(`tr[data-enrollment-id="${enrollmentId}"]`);
+                if (row) {
+                    // Supprimer la ligne du tableau
+                    row.remove();
+                    
+                    // Afficher un message de succès
+                    const message = newStatus === 'active' 
+                        ? 'Inscription acceptée avec succès.' 
+                        : 'Inscription refusée avec succès.';
+                    
+                    showToast('Succès', message, 'success');
+                    
+                    // Actualiser le compteur de demandes en attente dans la navbar si présent
+                    const badge = document.querySelector('.enrollment-badge');
+                    if (badge) {
+                        const count = parseInt(badge.textContent);
+                        if (count > 1) {
+                            badge.textContent = count - 1;
+                        } else {
+                            badge.remove();
+                        }
+                    }
+                }
+            } else {
+                throw new Error(data.error || 'Une erreur est survenue');
+            }
+        })
+        .catch(error => {
+            console.error('Erreur:', error);
+            showToast('Erreur', error.message || 'Une erreur est survenue', 'error');
+        });
+    }
+    
+    // Gestionnaire d'événements pour le bouton d'acceptation
+    document.querySelectorAll('.accept-enrollment').forEach(button => {
+        button.addEventListener('click', function() {
+            const enrollmentId = this.dataset.enrollmentId;
+            if (confirm('Êtes-vous sûr de vouloir accepter cette inscription ?')) {
+                updateEnrollmentStatus(enrollmentId, 'active');
+            }
+        });
+    });
+    
+    // Gestionnaire d'événements pour le bouton de refus
+    document.querySelectorAll('.reject-enrollment').forEach(button => {
+        button.addEventListener('click', function() {
+            const enrollmentId = this.dataset.enrollmentId;
+            if (confirm('Êtes-vous sûr de vouloir refuser cette inscription ?')) {
+                updateEnrollmentStatus(enrollmentId, 'rejected');
+            }
+        });
+    });
+    
+    // Fonction utilitaire pour afficher des toasts
+    function showToast(title, message, type = 'info') {
+        // Utilisez votre système de notification existant ou implémentez un toast simple
+        // Par exemple avec Bootstrap :
+        const toastContainer = document.createElement('div');
+        toastContainer.innerHTML = `
+            <div class="toast align-items-center text-white bg-${type} border-0" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="d-flex">
+                    <div class="toast-body">
+                        <strong>${title}</strong><br>${message}
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(toastContainer);
+        const toastEl = toastContainer.querySelector('.toast');
+        const toast = new bootstrap.Toast(toastEl, { autohide: true, delay: 5000 });
+        toast.show();
+        
+        // Supprimer le toast du DOM après sa fermeture
+        toastEl.addEventListener('hidden.bs.toast', function() {
+            toastContainer.remove();
+        });
+    }
+});
+</script>
+
+<style>
+/* Styles pour les boutons d'action */
+.btn-group .btn {
+    min-width: 100px;
+}
+
+/* Style pour les lignes du tableau */
+tr[data-enrollment-id] {
+    transition: background-color 0.3s ease;
+}
+
+/* Style pour les toasts */
+.toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 9999;
+    min-width: 300px;
+}
+
+/* Style pour les avatars des utilisateurs */
+.avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+/* Style pour les boutons d'action */
+.btn-sm i {
+    margin-right: 5px;
+}
+</style>
+{% endblock %}

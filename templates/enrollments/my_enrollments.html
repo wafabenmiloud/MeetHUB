@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% load course_filters %}
+
+{% block content %}
+<div class="container py-5">
+    <h1 class="mb-4">Mes Inscriptions</h1>
+    
+    {% if enrollments %}
+    <div class="list-group">
+        {% for enrollment in enrollments %}
+        <div class="list-group-item">
+            <div class="d-flex w-100 justify-content-between">
+                <h5 class="mb-1">
+                    <a href="{% url 'courses:learn' enrollment.course.slug %}">
+                        {{ enrollment.course.title }}
+                    </a>
+                </h5>
+                <span class="badge bg-{{ enrollment.status|status_badge }}">
+                    {{ enrollment.get_status_display }}
+                </span>
+            </div>
+            
+            <div class="mt-2">
+                <div class="progress" style="height: 20px;">
+                    {% with progress=enrollment.progress_percentage %}
+                    <div class="progress-bar" role="progressbar" 
+         style="--progress: {{ progress|default:0 }}%"
+                         aria-valuenow="{{ progress }}" 
+                         aria-valuemin="0" 
+                         aria-valuemax="100">
+                        {{ progress }}%
+                    </div>
+                    {% endwith %}
+                </div>
+                <small class="text-muted">
+                    {{ enrollment.completed_lessons.count }} leçons sur 
+                    {{ enrollment.course.lessons.count }} terminées
+                </small>
+            </div>
+            
+            <div class="mt-2">
+                <a href="{% url 'courses:learn' enrollment.course.slug %}" 
+                   class="btn btn-sm btn-primary">
+                    {% if enrollment.status == 'completed' %}
+                        Voir le cours
+                    {% else %}
+                        Continuer l'apprentissage
+                    {% endif %}
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="alert alert-info">
+        Vous n'êtes inscrit à aucun cours pour le moment.
+        <a href="{% url 'courses:list' %}" class="alert-link">
+            Parcourir les cours disponibles
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends 'base/base.html' %}
+{% load static %}
+{% block title %}Welcome to MeetHUB{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row align-items-center">
+        <div class="col-lg-6">
+            <h1 class="display-4 fw-bold mb-4">Learn New Skills Online</h1>
+            <p class="lead mb-4">Find the perfect course for you and start learning today. Join thousands of students already learning with us.</p>
+            <div class="d-grid gap-2 d-md-flex">
+                <a href="{% url 'courses:list' %}" class="btn btn-primary btn-lg px-4 me-md-2">
+                    Browse Courses
+                </a>
+                {% if not user.is_authenticated %}
+                <a href="{% url 'accounts:register' %}" class="btn btn-outline-secondary btn-lg px-4">
+                    Get Started
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <img src="{% static 'images/bg.png' %}" alt="Learning" class="img-fluid rounded ">
+        </div>
+    </div>
+</div>
+
+<section class="bg-light py-5">
+    <div class="container">
+        <h2 class="text-center mb-5">Why Choose MeetHUB?</h2>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card h-100 border-0 text-center p-4">
+                    <div class="card-body">
+                        <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                            <i class="fas fa-laptop-code fa-2x text-primary"></i>
+                        </div>
+                        <h5 class="card-title">Learn Anything</h5>
+                        <p class="card-text">Choose from over 1,000 courses in various subjects.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100 border-0 text-center p-4">
+                    <div class="card-body">
+                        <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                            <i class="fas fa-user-graduate fa-2x text-primary"></i>
+                        </div>
+                        <h5 class="card-title">Expert Teachers</h5>
+                        <p class="card-text">Learn from industry experts with real-world experience.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100 border-0 text-center p-4">
+                    <div class="card-body">
+                        <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                            <i class="fas fa-certificate fa-2x text-primary"></i>
+                        </div>
+                        <h5 class="card-title">Get Certified</h5>
+                        <p class="card-text">Earn a certificate upon completion of your course.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8 text-center">
+                <h2>Ready to get started?</h2>
+                <p class="lead mb-4">Join thousands of students already learning with us.</p>
+                <a href="{% if user.is_authenticated %}{% url 'courses:list' %}{% else %}{% url 'accounts:register' %}{% endif %}" 
+                   class="btn btn-primary btn-lg">
+                    {% if user.is_authenticated %}Browse Courses{% else %}Get Started Now{% endif %}
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

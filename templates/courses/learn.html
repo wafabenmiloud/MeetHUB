@@ -1,0 +1,116 @@
+<!-- templates/courses/learn.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row">
+        <!-- Sidebar with modules and lessons -->
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Course Content</h5>
+                </div>
+                <div class="list-group list-group-flush">
+                    {% for module in course.modules.all %}
+                    <div class="list-group-item">
+                        <h6 class="mb-1">{{ module.title }}</h6>
+                        <div class="list-group list-group-flush">
+                            {% for lesson in module.lessons.all %}
+                            <a href="{% url 'courses:learn' course.slug module.slug lesson.slug %}" 
+                               class="list-group-item list-group-item-action {% if lesson == current_lesson %}active{% endif %}">
+                                {{ lesson.title }}
+                                {% if lesson in completed_lessons %}
+                                <span class="badge bg-success float-end">✓</span>
+                                {% endif %}
+                            </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <!-- Add to learn.html, for example in the sidebar -->
+<div class="card mb-4">
+    <div class="card-body">
+        <h6>Course Progress</h6>
+        <div class="progress mb-2" style="height: 20px;">
+            <div class="progress-bar" role="progressbar" 
+         style="--progress: {{ progress|default:0 }}%"
+                 aria-valuenow="{{ progress }}" 
+                 aria-valuemin="0" 
+                 aria-valuemax="100">
+                {{ progress }}%
+            </div>
+        </div>
+        <small class="text-muted">{{ completed_lessons|length }} of {{ total_lessons }} lessons completed</small>
+    </div>
+</div>
+            </div>
+        </div>
+
+        <!-- Main content area -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h2>{{ current_lesson.title }}</h2>
+                    <small class="text-muted">Module: {{ module.title }}</small>
+                </div>
+                <div class="card-body">
+                    <div class="ratio ratio-16x9 mb-4">
+                        {% if current_lesson.video_url %}
+                            <iframe src="{{ current_lesson.video_url }}" allowfullscreen></iframe>
+                        {% else %}
+                            <div class="d-flex align-items-center justify-content-center bg-light" style="height: 100%;">
+                                <p class="text-muted">No video available</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="lesson-content">
+                        {{ current_lesson.content|safe }}
+                    </div>
+
+                    <!-- Lesson materials -->
+                    {% if current_lesson.materials.exists %}
+                    <div class="mt-4">
+                        <h5>Lesson Materials</h5>
+                        <div class="list-group">
+                            {% for material in current_lesson.materials.all %}
+                            <a href="{{ material.file.url }}" class="list-group-item list-group-item-action" target="_blank">
+                                <i class="fas fa-file-{{ material.file_type }} me-2"></i>
+                                {{ material.title }} ({{ material.get_file_type_display }})
+                            </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="card-footer d-flex justify-content-between">
+                    <div>
+                        {% if previous_lesson %}
+                        <a href="{% url 'courses:learn' course.slug previous_lesson.module.slug previous_lesson.slug %}" 
+                           class="btn btn-outline-primary">
+                            ← Previous
+                        </a>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <form method="post" action="{% url 'courses:mark_lesson_complete' current_lesson.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-success">
+                                Mark as Complete
+                            </button>
+                        </form>
+                        {% if next_lesson %}
+                        <a href="{% url 'courses:learn' course.slug next_lesson.module.slug next_lesson.slug %}" 
+                           class="btn btn-primary">
+                            Next →
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

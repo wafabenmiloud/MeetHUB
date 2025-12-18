@@ -1,0 +1,90 @@
+{% extends 'base/base.html' %}
+
+{% block title %}{{ course.title }} - MeetHUB{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            {% if course.image %}
+            <img src="{{ course.image.url }}" class="card-img-top" alt="{{ course.title }}">
+            {% endif %}
+            <div class="card-body">
+                <h1 class="card-title">{{ course.title }}</h1>
+                <p class="text-muted">By {{ course.teacher.user.get_full_name|default:course.teacher.user.email }}</p>
+                
+                <div class="d-flex gap-2 mb-4">
+                    <span class="badge bg-primary">{{ course.get_difficulty_display }}</span>
+                    <span class="badge bg-secondary">{{ course.duration_weeks }} weeks</span>
+                    <span class="badge bg-info">{{ course.enrollments.count }} students</span>
+                </div>
+
+                <div class="mb-4">
+                    <h4>About This Course</h4>
+                    <p>{{ course.description|linebreaks }}</p>
+                </div>
+
+                <div class="mb-4">
+                    <h4>What You'll Learn</h4>
+                    <ul class="list-unstyled">
+                        {% for module in course.modules.all %}
+                        <li class="mb-2">
+                            <i class="fas fa-check-circle text-success me-2"></i>
+                            {{ module.title }}
+                            <ul>
+                                {% for lesson in module.lessons.all %}
+                                <li>{{ lesson.title }}</li>
+                                {% endfor %}
+                            </ul>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Course Details</h5>
+                <ul class="list-group list-group-flush mb-3">
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Duration</span>
+                        <span>{{ course.duration_weeks }} weeks ({{ course.total_duration_hours }} hours total)</span>
+                    </li>
+                
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Students</span>
+                        <span>{{ course.enrollments.count }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Start Date</span>
+                        <span>{{ course.start_date|date:"M d, Y" }}</span>
+                    </li>
+                </ul>
+
+                {% if user.is_authenticated %}
+                    {% if enrolled %}
+                    <a href="{% url 'courses:learn' course.slug %}" class="btn btn-primary w-100 mb-2">
+                        Continue Learning
+                    </a>
+                    {% else %}
+                    <form action="{% url 'courses:enroll' course.slug %}" method="post">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary w-100 mb-2">
+                            Enroll Now
+                        </button>
+                    </form>
+                    {% endif %}
+                {% else %}
+                <a href="{% url 'accounts:login' %}?next={% url 'courses:detail' course.slug %}" 
+                   class="btn btn-primary w-100 mb-2">
+                    Login to Enroll
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

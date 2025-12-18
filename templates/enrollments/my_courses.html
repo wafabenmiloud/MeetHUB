@@ -1,0 +1,131 @@
+{% extends 'base/base.html' %}
+
+{% block title %}My Courses - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h1>{% if teaching_courses %}My Teaching {% endif %}Courses</h1>
+            
+            <!-- Teaching Courses (for teachers) -->
+            {% if teaching_courses %}
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">My Teaching Courses</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            {% for course in teaching_courses %}
+                                <div class="col-md-6 col-lg-4 mb-4">
+                                    <div class="card h-100">
+                                        {% if course.thumbnail %}
+                                            <img src="{{ course.thumbnail.url }}" class="card-img-top" alt="{{ course.title }}">
+                                        {% endif %}
+                                        <div class="card-body">
+                                            <h5 class="card-title">{{ course.title }}</h5>
+                                            <p class="card-text">{{ course.description|truncatewords:20 }}</p>
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="badge bg-info">Teaching</span>
+                                                <a href="{% url 'courses:detail' course.slug %}" class="btn btn-sm btn-outline-primary">Manage Course</a>
+                                            </div>
+                                        </div>
+                                        <div class="card-footer bg-transparent">
+                                            <small class="text-muted">
+                                                {{ course.enrollments.count }} students enrolled
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+            
+            <!-- Enrolled Courses (for students) -->
+            {% if enrolled_courses %}
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">My Enrolled Courses</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            {% for enrollment in enrolled_courses %}
+                                <div class="col-md-6 col-lg-4 mb-4">
+                                    <div class="card h-100">
+                                        {% if enrollment.course.thumbnail %}
+                                            <img src="{{ enrollment.course.thumbnail.url }}" class="card-img-top" alt="{{ enrollment.course.title }}">
+                                        {% endif %}
+                                        <div class="card-body">
+                                            <h5 class="card-title">{{ enrollment.course.title }}</h5>
+                                            <p class="card-text">{{ enrollment.course.description|truncatewords:20 }}</p>
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="badge bg-primary">{{ enrollment.get_status_display }}</span>
+                                                <a href="{% url 'courses:detail' enrollment.course.slug %}" class="btn btn-sm btn-outline-primary">View Course</a>
+                                            </div>
+                                        </div>
+                                        <div class="card-footer bg-transparent">
+                                            <small class="text-muted">
+                                                Enrolled on {{ enrollment.enrolled_at|date:"M d, Y" }}
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% elif not teaching_courses %}
+                <div class="alert alert-info">
+                    You haven't enrolled in any courses yet. Browse available courses below to get started!
+                </div>
+            {% endif %}
+            
+            <!-- Available Courses -->
+            {% if available_courses %}
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">{% if teaching_courses or enrolled_courses %}Other {% endif %}Available Courses</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            {% for course in available_courses %}
+                                <div class="col-md-6 col-lg-4 mb-4">
+                                    <div class="card h-100">
+                                        {% if course.thumbnail %}
+                                            <img src="{{ course.thumbnail.url }}" class="card-img-top" alt="{{ course.title }}">
+                                        {% endif %}
+                                        <div class="card-body">
+                                            <h5 class="card-title">{{ course.title }}</h5>
+                                            <p class="card-text">{{ course.description|truncatewords:20 }}</p>
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                {% if course.teacher %}
+                                                    <small class="text-muted">By {{ course.teacher.user.get_full_name|default:course.teacher.user.username }}</small>
+                                                {% endif %}
+                                                <a href="{% url 'courses:detail' course.slug %}" class="btn btn-sm btn-primary">
+                                                    {% if teaching_courses %}View{% else %}View Details{% endif %}
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% elif not teaching_courses and not enrolled_courses %}
+                <div class="alert alert-warning">
+                    No courses are currently available. Please check back later or contact the administrator.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Add any custom JavaScript here if needed
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% load i18n %}
+{% autoescape off %}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>{% blocktrans %}Verify Your Email - {{ site_name }}{% endblocktrans %}</title>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
+        .button { display: inline-block; padding: 10px 20px; background-color: #4e73df; color: white; text-decoration: none; border-radius: 4px; margin: 20px 0; }
+        .footer { margin-top: 30px; font-size: 12px; color: #6c757d; }
+        .code { font-family: monospace; font-size: 24px; letter-spacing: 2px; padding: 10px 20px; background-color: #f8f9fa; border-radius: 4px; display: inline-block; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <h2>{% trans "Verify Your Email Address" %}</h2>
+    
+    <p>{% blocktrans %}Hello {{ user.get_full_name|default:user.email }},{% endblocktrans %}</p>
+    
+    <p>{% trans "Thank you for signing up with" %} {{ site_name }}. {% trans "Please verify your email address by clicking the button below:" %}</p>
+    
+    <div style="text-align: center; margin: 30px 0;">
+        <a href="{{ protocol }}://{{ domain }}{% url 'accounts:verify_email' uidb64=uid token=token %}" 
+           class="button">
+            {% trans 'Verify Email Address' %}
+        </a>
+    </div>
+    
+    <p>{% trans "Or copy and paste this verification code:" %}</p>
+    
+    <div class="code">{{ token }}</div>
+    
+    <p>{% trans "This verification link will expire in 24 hours." %}</p>
+    
+    <p>{% trans "If you didn't create an account, you can safely ignore this email." %}</p>
+    
+    <div class="footer">
+        <p>{% blocktrans %}The {{ site_name }} team{% endblocktrans %}</p>
+        <p>{% trans "This is an automated message, please do not reply." %}</p>
+    </div>
+</body>
+</html>
+{% endautoescape %}

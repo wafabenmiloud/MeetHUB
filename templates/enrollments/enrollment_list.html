@@ -1,0 +1,42 @@
+<!-- enrollments/enrollment_list.html -->
+{% extends 'base/base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>My Enrollments</h2>
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Course</th>
+                    <th>Status</th>
+                    <th>Enrolled On</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for enrollment in enrollments %}
+                <tr>
+                    <td>{{ enrollment.course.title }}</td>
+                    <td>
+                        <span class="badge bg-{{ enrollment.status|default:'secondary' }}">
+                            {{ enrollment.get_status_display }}
+                        </span>
+                    </td>
+                    <td>{{ enrollment.enrolled_at|date:"M d, Y" }}</td>
+                    <td>
+                        <a href="{% url 'courses:detail' enrollment.course.id %}" class="btn btn-sm btn-info">
+                            View Course
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4">No enrollments found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

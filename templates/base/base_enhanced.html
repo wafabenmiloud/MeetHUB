@@ -1,0 +1,382 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}MeetHUB{% endblock %}</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="{% static 'images/icon.png' %}" />
+
+    <!-- Bootstrap 5 CSS -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <!-- Font Awesome -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+    />
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+
+    {% block extra_css %}{% endblock %}
+  </head>
+  <body>
+    <!-- Skip to main content link for keyboard users -->
+    <a href="#main-content" class="visually-hidden-focusable skip-link"
+      >Skip to main content</a
+    >
+
+    <!-- Navigation -->
+    <nav
+      class="navbar navbar-expand-lg navbar-dark bg-primary"
+      aria-label="Main navigation"
+    >
+      <div class="container">
+        <a
+          class="navbar-brand"
+          href="{% url 'home' %}"
+          aria-label="MeetHUB Home"
+        >
+          <i class="fas fa-graduation-cap me-2"></i>MeetHUB
+        </a>
+        <button
+          class="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#navbarNav"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+        >
+          <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarNav">
+          <!-- Left side navigation -->
+          <ul class="navbar-nav me-auto">
+            {% if user.is_authenticated %}
+              {% if user.is_staff or user.is_superuser %}
+                <!-- Admin Navigation -->
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'admin:index' %}" aria-label="Admin Panel">
+                    <i class="fas fa-tachometer-alt me-1"></i> Admin
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'accounts:user_list' %}" aria-label="User Management">
+                    <i class="fas fa-users-cog me-1"></i> User Management
+                  </a>
+                </li>
+              {% endif %}
+              
+              {% if user.is_teacher or user.is_staff or user.is_superuser %}
+                <!-- Teacher Navigation -->
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'dashboard:teacher_dashboard' %}" aria-label="Teacher Dashboard">
+                    <i class="fas fa-chalkboard-teacher me-1"></i> Teacher Dashboard
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'courses:create' %}" aria-label="Create Course">
+                    <i class="fas fa-plus-circle me-1"></i> New Course
+                  </a>
+                </li>
+              {% endif %}
+
+              {% if user.is_student or not user.is_teacher %}
+                <!-- Student Navigation -->
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'courses:list' %}" aria-label="Browse Courses">
+                    <i class="fas fa-book-open me-1"></i> Browse Courses
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'enrollments:my_courses' %}" aria-label="My Learning">
+                    <i class="fas fa-graduation-cap me-1"></i> My Learning
+                  </a>
+                </li>
+              {% endif %}
+            {% else %}
+              <!-- Public Navigation -->
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'courses:list' %}" aria-label="View All Courses">
+                  <i class="fas fa-book me-1"></i> Courses
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'about' %}" aria-label="About Us">
+                  <i class="fas fa-info-circle me-1"></i> About
+                </a>
+              </li>
+            {% endif %}
+          </ul>
+
+          <!-- Right side navigation -->
+          <ul class="navbar-nav">
+            {% if user.is_authenticated %}
+            <!-- Notifications Dropdown -->
+            <li class="nav-item dropdown">
+              <a
+                class="nav-link dropdown-toggle"
+                href="#"
+                id="notificationsDropdown"
+                role="button"
+                data-bs-toggle="dropdown"
+                aria-expanded="false"
+                aria-label="Notifications"
+              >
+                <i class="fas fa-bell" aria-hidden="true"></i>
+                {% with unread_count=user.notifications.unread.count %} {% if
+                unread_count > 0 %}
+                <span
+                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                >
+                  {{ unread_count }}
+                  <span class="visually-hidden">unread notifications</span>
+                </span>
+                {% endif %} {% endwith %}
+              </a>
+              <ul
+                class="dropdown-menu dropdown-menu-end"
+                aria-labelledby="notificationsDropdown"
+              >
+                <li><h6 class="dropdown-header">Notifications</h6></li>
+                <li><hr class="dropdown-divider" /></li>
+                <li class="px-3 py-2 text-center text-muted">
+                  Loading notifications...
+                </li>
+              </ul>
+            </li>
+
+            <!-- User Dropdown -->
+            <li class="nav-item dropdown">
+              <a
+                class="nav-link dropdown-toggle d-flex align-items-center"
+                href="#"
+                id="userDropdown"
+                role="button"
+                data-bs-toggle="dropdown"
+                aria-expanded="false"
+                aria-label="User menu"
+              >
+                {% if user.profile_picture %}
+               <img
+  src="{{ user.profile_picture.url }}"
+  class="rounded-circle me-2"
+  alt="User avatar"
+  width="32"
+  height="32"
+/>
+
+                {% else %}
+                <div
+                  class="rounded-circle bg-secondary d-flex align-items-center justify-content-center me-2"
+                  style="width: 32px; height: 32px"
+                >
+                  <i class="fas fa-user text-white" aria-hidden="true"></i>
+                </div>
+                {% endif %}
+                <span class="d-none d-md-inline"
+                  >{{ user.get_short_name|default:user.username }}</span
+                >
+              </a>
+              <ul
+                class="dropdown-menu dropdown-menu-end"
+                aria-labelledby="userDropdown"
+              >
+                <li>
+                  <a
+                    class="dropdown-item"
+                    href="{% url 'accounts:profile' %}"
+                    aria-label="View profile"
+                  >
+                    <i class="fas fa-user me-2" aria-hidden="true"></i> Profile
+                  </a>
+                </li>
+                <li>
+                  <a
+                    class="dropdown-item"
+                    href="{% url 'accounts:password_change' %}"
+                    aria-label="Change password"
+                  >
+                    <i class="fas fa-key me-2" aria-hidden="true"></i> Change
+                    Password
+                  </a>
+                </li>
+                <li><hr class="dropdown-divider" /></li>
+                <li>
+                  <a
+                    class="dropdown-item"
+                    href="{% url 'accounts:logout' %}"
+                    aria-label="Logout"
+                  >
+                    <i class="fas fa-sign-out-alt me-2" aria-hidden="true"></i>
+                    Logout
+                  </a>
+                </li>
+              </ul>
+            </li>
+            {% else %}
+            <!-- Authentication Links -->
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                href="{% url 'accounts:login' %}"
+                aria-label="Login"
+              >
+                <i class="fas fa-sign-in-alt me-1" aria-hidden="true"></i> Login
+              </a>
+            </li>
+            <li class="nav-item">
+              <a
+                class="btn btn-outline-light ms-2"
+                href="{% url 'accounts:register' %}"
+                aria-label="Register"
+              >
+                <i class="fas fa-user-plus me-1" aria-hidden="true"></i>
+                Register
+              </a>
+            </li>
+            {% endif %}
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main id="main-content" class="container my-4" tabindex="-1">
+      <!-- Breadcrumbs -->
+      {% include 'includes/breadcrumbs.html' %}
+
+      <!-- Messages -->
+      {% if messages %}
+      <div class="messages mb-4">
+        {% for message in messages %}
+        <div
+          class="alert alert-{{ message.tags }} alert-dismissible fade show"
+          role="alert"
+        >
+          {{ message }}
+          <button
+            type="button"
+            class="btn-close"
+            data-bs-dismiss="alert"
+            aria-label="Close"
+          ></button>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <!-- Page Content -->
+      {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-light py-4 mt-5" role="contentinfo">
+      <div class="container">
+        <div class="row">
+          <div class="col-md-4 mb-3">
+            <h5>About MeetHUB</h5>
+            <p>
+              Your learning management system for online education and course
+              management.
+            </p>
+          </div>
+          <div class="col-md-4 mb-3">
+            <h5>Quick Links</h5>
+            <ul class="list-unstyled">
+              <li>
+                <a href="{% url 'courses:list' %}" class="text-decoration-none"
+                  >All Courses</a
+                >
+              </li>
+              <li><a href="#" class="text-decoration-none">About Us</a></li>
+              <li><a href="#" class="text-decoration-none">Contact</a></li>
+              <li>
+                <a href="#" class="text-decoration-none">Privacy Policy</a>
+              </li>
+            </ul>
+          </div>
+          <div class="col-md-4">
+            <h5>Connect With Us</h5>
+            <div class="social-links">
+              <a href="#" class="me-2" aria-label="Facebook"
+                ><i class="fab fa-facebook-f"></i
+              ></a>
+              <a href="#" class="me-2" aria-label="Twitter"
+                ><i class="fab fa-twitter"></i
+              ></a>
+              <a href="#" class="me-2" aria-label="LinkedIn"
+                ><i class="fab fa-linkedin-in"></i
+              ></a>
+              <a href="#" aria-label="YouTube"
+                ><i class="fab fa-youtube"></i
+              ></a>
+            </div>
+          </div>
+        </div>
+        <hr />
+        <div class="text-center">
+          <p class="mb-0">&copy; {% now "Y" %} MeetHUB. All rights reserved.</p>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Back to Top Button -->
+    <button
+      id="back-to-top"
+      class="btn btn-primary rounded-circle"
+      aria-label="Back to top"
+    >
+      <i class="fas fa-arrow-up" aria-hidden="true"></i>
+    </button>
+
+    <!-- Bootstrap JS Bundle with Popper -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Custom JS -->
+    <script src="{% static 'js/main.js' %}"></script>
+
+    <!-- Notification System -->
+    <script src="{% static 'js/notifications.js' %}"></script>
+
+    <!-- Initialize any page-specific JS -->
+    <script>
+      // Back to top button
+      const backToTopButton = document.getElementById("back-to-top");
+
+      // Show/hide the button based on scroll position
+      window.addEventListener("scroll", () => {
+        if (window.pageYOffset > 300) {
+          backToTopButton.style.display = "block";
+        } else {
+          backToTopButton.style.display = "none";
+        }
+      });
+
+      // Scroll to top when clicked
+      backToTopButton.addEventListener("click", () => {
+        window.scrollTo({
+          top: 0,
+          behavior: "smooth",
+        });
+      });
+
+      // Initialize tooltips
+      document.addEventListener("DOMContentLoaded", function () {
+        var tooltipTriggerList = [].slice.call(
+          document.querySelectorAll('[data-bs-toggle="tooltip"]')
+        );
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+          return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+      });
+    </script>
+
+    {% block extra_js %}{% endblock %}
+  </body>
+</html>

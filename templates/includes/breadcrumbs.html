@@ -1,0 +1,28 @@
+{% load i18n %}
+{% load breadcrumbs %}
+
+{% if breadcrumbs %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb bg-light p-3 rounded mb-4">
+        <li class="breadcrumb-item">
+            <a href="{% url 'home' %}" aria-label="{% trans 'Home' %}">
+                <i class="fas fa-home"></i>
+                <span class="visually-hidden">{% trans 'Home' %}</span>
+            </a>
+        </li>
+        {% for crumb in breadcrumbs %}
+            {% if forloop.last %}
+                <li class="breadcrumb-item active" aria-current="page">
+                    {{ crumb.name }}
+                </li>
+            {% else %}
+                <li class="breadcrumb-item">
+                    <a href="{{ crumb.url }}" {% if crumb.aria_label %}aria-label="{{ crumb.aria_label }}"{% endif %}>
+                        {{ crumb.name }}
+                    </a>
+                </li>
+            {% endif %}
+        {% endfor %}
+    </ol>
+</nav>
+{% endif %}

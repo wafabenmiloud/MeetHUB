@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+
+{% block title %}Mes Cours{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="mb-4">Mes Cours</h1>
+            
+            <!-- Statistiques -->
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <div class="card bg-primary text-white mb-3">
+                        <div class="card-body">
+                            <h5 class="card-title">Cours Actifs</h5>
+                            <p class="display-4">{{ active_courses }}</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card bg-success text-white">
+                        <div class="card-body">
+                            <h5 class="card-title">Cours Terminés</h5>
+                            <p class="display-4">{{ completed_courses }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Liste des cours -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Mes Inscriptions</h5>
+                </div>
+                <div class="card-body p-0">
+                    {% if enrollments %}
+                        <div class="list-group list-group-flush">
+                            {% for enrollment in enrollments %}
+                                <div class="list-group-item">
+                                    <div class="d-flex w-100 justify-content-between">
+                                        <h5 class="mb-1">
+                                            <a href="{% url 'courses:detail' slug=enrollment.course.slug %}" class="text-decoration-none">
+                                                {{ enrollment.course.title }}
+                                            </a>
+                                        </h5>
+                                        <span class="badge {% if enrollment.status == 'active' %}bg-success{% else %}bg-secondary{% endif %}">
+                                            {{ enrollment.get_status_display }}
+                                        </span>
+                                    </div>
+                                    <p class="mb-1">
+                                        <small class="text-muted">
+                                            <i class="fas fa-user-tie me-1"></i> {{ enrollment.course.teacher.user.get_full_name }}
+                                        </small>
+                                    </p>
+                                    <div class="progress mb-1" style="height: 5px;">
+                                        <div class="progress-bar" role="progressbar" style="width: {{ enrollment.progress }}%" 
+                                             aria-valuenow="{{ enrollment.progress }}" aria-valuemin="0" aria-valuemax="100">
+                                        </div>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <small>Progression: {{ enrollment.progress }}%</small>
+                                        <small>Inscrit le {{ enrollment.enrolled_at|date:"d/m/Y" }}</small>
+                                    </div>
+                                    
+                                    {% if enrollment.status == 'active' %}
+                                        <div class="mt-2">
+                                            <a href="{% url 'courses:learn' slug=enrollment.course.slug %}" class="btn btn-sm btn-primary">
+                                                <i class="fas fa-book-open me-1"></i> Continuer
+                                            </a>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                        
+                        <!-- Pagination -->
+                        {% if is_paginated %}
+                            <nav class="p-3">
+                                <ul class="pagination justify-content-center mb-0">
+                                    {% if page_obj.has_previous %}
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page=1">&laquo; Première</a>
+                                        </li>
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Précédent</a>
+                                        </li>
+                                    {% endif %}
+                                    
+                                    {% for num in page_obj.paginator.page_range %}
+                                        {% if page_obj.number == num %}
+                                            <li class="page-item active">
+                                                <span class="page-link">{{ num }}</span>
+                                            </li>
+                                        {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                            <li class="page-item">
+                                                <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                                            </li>
+                                        {% endif %}
+                                    {% endfor %}
+                                    
+                                    {% if page_obj.has_next %}
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page={{ page_obj.next_page_number }}">Suivant</a>
+                                        </li>
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}">Dernière &raquo;</a>
+                                        </li>
+                                    {% endif %}
+                                </ul>
+                            </nav>
+                        {% endif %}
+                    {% else %}
+                        <div class="p-4 text-center">
+                            <p class="text-muted mb-0">Vous n'êtes inscrit à aucun cours pour le moment.</p>
+                            <a href="{% url 'courses:list' %}" class="btn btn-primary mt-3">
+                                <i class="fas fa-search me-1"></i> Parcourir les cours
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
