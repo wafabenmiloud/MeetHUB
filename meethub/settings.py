@@ -53,6 +53,9 @@ INSTALLED_APPS = [
     'notifications',
     'api',
     'dashboard',
+    'crispy_forms',
+    'crispy_bootstrap5',
+
 ]
 
 # Middleware
@@ -189,9 +192,6 @@ if not DEBUG:
 CHANNEL_LAYERS = {
     'default': {
         'BACKEND': 'channels.layers.InMemoryChannelLayer',
-        'CONFIG': {
-            'hosts': [('127.0.0.1', 6379)],
-        },
     },
 }
 
@@ -239,3 +239,5 @@ if DEBUG:
     INTERNAL_IPS = ['127.0.0.1']
 
 
+CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
+CRISPY_TEMPLATE_PACK = "bootstrap5"

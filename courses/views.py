@@ -1,6 +1,9 @@
 # courses/views.py
-from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView, TemplateView, View
+from django.db import models  # Add this import at the top with other imports
+
 from django.db.models import Q
+
+from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView, TemplateView, View
 from django.urls import reverse_lazy, reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
@@ -13,46 +16,28 @@ import json
 from django.core.exceptions import PermissionDenied
 from notifications.models import Notification
 from .models import Course, Module, Lesson
-from enrollments.models import Enrollment
+from enrollments.models import Enrollment 
 from .forms import CourseForm, ModuleForm, LessonForm
+from django.views.generic import CreateView, UpdateView, DeleteView
+from django.urls import reverse_lazy
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from .models import Lesson, LessonMaterial
+from .forms import LessonMaterialForm
+# In courses/views.py
+from django.template.defaulttags import register
 
-class CourseListView(LoginRequiredMixin, ListView):
-    model = Course
-    template_name = 'courses/course_list.html'
-    context_object_name = 'courses'
-    paginate_by = 10
-
-    def get_queryset(self):
-        # Récupérer tous les cours actifs avec le nombre d'inscriptions
-        queryset = Course.objects.filter(is_active=True).annotate(
-            num_enrollments=Count('enrollments')
-        )
-        
-        # Filtrer par recherche si un terme est fourni
-        search_query = self.request.GET.get('search', '')
-        if search_query:
-            queryset = queryset.filter(
-                Q(title__icontains=search_query) |
-                Q(description__icontains=search_query) |
-                Q(teacher__user__first_name__icontains=search_query) |
-                Q(teacher__user__last_name__icontains=search_query)
-            )
-            
-        return queryset.order_by('-created_at')
-    
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['search_query'] = self.request.GET.get('search', '')
-        return context
-
+@register.filter
+def get_item(dictionary, key):
+    return dictionary.get(key, None)
+# Course Views
 class MyCoursesView(LoginRequiredMixin, ListView):
-    model = Course
+    model = Enrollment
     template_name = 'courses/my_courses.html'
     context_object_name = 'enrollments'
     paginate_by = 10
     
     def get_queryset(self):
-        # Récupérer les inscriptions de l'étudiant avec les détails du cours
+        # Get student's enrollments with course details
         return Enrollment.objects.filter(
             student=self.request.user,
             status__in=['active', 'completed']
@@ -60,12 +45,75 @@ class MyCoursesView(LoginRequiredMixin, ListView):
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        # Ajouter des statistiques pour le tableau de bord
+        # Add statistics for the dashboard
         enrollments = self.get_queryset()
         context['active_courses'] = enrollments.filter(status='active').count()
         context['completed_courses'] = enrollments.filter(status='completed').count()
         return context
+class CourseListView(ListView):
+    model = Course
+    template_name = 'courses/course_list.html'
+    context_object_name = 'courses'
+    paginate_by = 10
 
+    def get_queryset(self):
+        queryset = Course.objects.filter(is_active=True).select_related('teacher__user').prefetch_related('modules')
+        
+        # Add annotations for better performance
+        if self.request.user.is_authenticated:
+            # Add enrollment status for the current user
+            from django.db.models import Case, When, Value, CharField
+            from django.db.models.functions import Coalesce
+            
+            queryset = queryset.annotate(
+                user_enrollment_status=Coalesce(
+                    Enrollment.objects.filter(
+                        student=self.request.user,
+                        course=models.OuterRef('pk')  # Now models is imported
+                    ).values('status')[:1],
+                    Value('not_enrolled')
+                )
+            )
+        
+        # Rest of the method remains the same
+        search_query = self.request.GET.get('search', '')
+        if search_query:
+            queryset = queryset.filter(
+                Q(title__icontains=search_query) |
+                Q(description__icontains=search_query) |
+                Q(teacher__user__username__icontains=search_query)
+            )
+        return queryset
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['search_query'] = self.request.GET.get('search', '')
+        context['is_teacher'] = hasattr(self.request.user, 'teacher_profile')
+        
+        # Add enrollment status for the current user
+        if self.request.user.is_authenticated:
+            enrollments = {
+                e.course_id: e.status 
+                for e in Enrollment.objects.filter(
+                    student=self.request.user,
+                    course__in=context['object_list']
+                ).only('course_id', 'status')
+            }
+            context['user_enrollments'] = enrollments
+        # Add to CourseListView's get_context_data
+        if hasattr(self.request.user, 'teacher_profile'):
+            from django.db.models import Count, Q
+            from collections import defaultdict
+            
+            # Get pending enrollments count for each course
+            pending_counts = defaultdict(int)
+            for course_id, count in Enrollment.objects.filter(
+                course__in=context['object_list'],
+                status='pending'
+            ).values_list('course').annotate(count=Count('id')):
+                pending_counts[course_id] = count
+            
+            context['pending_enrollments'] = dict(pending_counts)
+        return context
 class CourseDetailView(DetailView):
     model = Course
     template_name = 'courses/course_detail.html'
@@ -74,87 +122,15 @@ class CourseDetailView(DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         course = self.get_object()
-        context['modules'] = course.modules.all().prefetch_related('lessons')
+        
+        if self.request.user.is_authenticated:
+            if hasattr(self.request.user, 'student_profile'):
+                context['is_enrolled'] = course.enrollments.filter(
+                    student=self.request.user,
+                    status__in=['active', 'completed']
+                ).exists()
+        
         return context
-
-class CourseCreateView(LoginRequiredMixin, CreateView):
-    model = Course
-    form_class = CourseForm
-    template_name = 'courses/course_form.html'
-    
-    def form_valid(self, form):
-        form.instance.teacher = self.request.user.teacher_profile
-        messages.success(self.request, 'Course created successfully!')
-        return super().form_valid(form)
-    
-    def get_success_url(self):
-        return reverse_lazy('dashboard:teacher_dashboard')
-
-class CourseUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
-    model = Course
-    form_class = CourseForm
-    template_name = 'courses/course_form.html'
-    
-    def test_func(self):
-        course = self.get_object()
-        return self.request.user.teacher_profile == course.teacher
-    
-    def form_valid(self, form):
-        messages.success(self.request, 'Course updated successfully!')
-        return super().form_valid(form)
-    
-    def get_success_url(self):
-        return reverse_lazy('dashboard:teacher_dashboard')
-
-class CourseManageView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
-    template_name = 'courses/course_manage.html'
-    
-    def test_func(self):
-        course = get_object_or_404(Course, slug=self.kwargs['slug'])
-        return self.request.user.teacher_profile == course.teacher
-    
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        course = get_object_or_404(Course, slug=self.kwargs['slug'])
-        context['course'] = course
-        context['modules'] = course.modules.all().prefetch_related('lessons')
-        context['enrollments'] = course.enrollments.filter(status='active')
-        return context
-
-# Update the enroll_course view in courses/views.py
-def enroll_course(request, slug):
-    """
-    View to handle course enrollment for students
-    """
-    course = get_object_or_404(Course, slug=slug)
-    
-    if not request.user.is_authenticated:
-        messages.warning(request, 'Please log in to enroll in this course.')
-        return redirect('accounts:login')
-    
-    if not hasattr(request.user, 'student_profile'):
-        messages.error(request, 'Only students can enroll in courses.')
-        return redirect('courses:detail', slug=slug)
-    
-    # Check if already enrolled
-    enrollment_exists = Enrollment.objects.filter(
-        student=request.user.student_profile,  # Updated to use student_profile
-        course=course
-    ).exists()
-    
-    if enrollment_exists:
-        messages.info(request, 'You are already enrolled in this course.')
-        return redirect('courses:detail', slug=slug)
-    
-    # Create new enrollment
-    Enrollment.objects.create(
-        student=request.user.student_profile,  # Updated to use student_profile
-        course=course,
-        status='pending'  # Or 'active' if no approval needed
-    )
-    
-    messages.success(request, 'Successfully enrolled in the course!')
-    return redirect('courses:detail', slug=slug)
 
 class CourseLearnView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
     model = Course
@@ -165,7 +141,7 @@ class CourseLearnView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         course = self.get_object()
         return (hasattr(self.request.user, 'student_profile') and
                 course.enrollments.filter(
-                    student=self.request.user.student_profile,
+                    student=self.request.user,
                     status__in=['active', 'completed']
                 ).exists())
     
@@ -173,14 +149,14 @@ class CourseLearnView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         context = super().get_context_data(**kwargs)
         course = self.get_object()
         
-        # Get the requested module and lesson, or default to first ones
-        module_slug = self.kwargs.get('module_slug')
-        lesson_slug = self.kwargs.get('lesson_slug')
+        # Get the requested module and lesson from GET parameters
+        module_id = self.request.GET.get('module')
+        lesson_id = self.request.GET.get('lesson')
         
-        if module_slug and lesson_slug:
-            # Get specific lesson
-            context['module'] = get_object_or_404(Module, course=course, slug=module_slug)
-            context['current_lesson'] = get_object_or_404(Lesson, module=context['module'], slug=lesson_slug)
+        if module_id and lesson_id:
+            # Get specific lesson using IDs
+            context['module'] = get_object_or_404(Module, id=module_id, course=course)
+            context['current_lesson'] = get_object_or_404(Lesson, id=lesson_id, module=context['module'])
         else:
             # Default to first module and first lesson
             context['module'] = course.modules.first()
@@ -189,7 +165,7 @@ class CourseLearnView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         # Get user's enrollment
         context['enrollment'] = get_object_or_404(
             Enrollment,
-            student=self.request.user.student_profile,
+            student=self.request.user,
             course=course
         )
         
@@ -202,212 +178,374 @@ class CourseLearnView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
             current_index = all_lessons.index(context['current_lesson'])
             
             if current_index > 0:
-                context['previous_lesson'] = all_lessons[current_index - 1]
+                prev_lesson = all_lessons[current_index - 1]
+                context['previous_lesson'] = f"?module={prev_lesson.module.id}&lesson={prev_lesson.id}"
+            
             if current_index < len(all_lessons) - 1:
-                context['next_lesson'] = all_lessons[current_index + 1]
+                next_lesson = all_lessons[current_index + 1]
+                context['next_lesson'] = f"?module={next_lesson.module.id}&lesson={next_lesson.id}"
+        
+        # Calculate progress
         progress = 0
         if course.modules.exists():
             total_lessons = Lesson.objects.filter(module__course=course).count()
             if total_lessons > 0:
                 progress = int((len(context['completed_lessons']) / total_lessons) * 100)
+        
         context['progress'] = progress
-        context['total_lessons'] = total_lessons
+        context['total_lessons'] = Lesson.objects.filter(module__course=course).count()
+        
         return context
-class CourseDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
+class CourseManageView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
     model = Course
-    template_name = 'courses/course_confirm_delete.html'
-    success_url = reverse_lazy('dashboard:teacher_dashboard')
+    template_name = 'courses/manage_course.html'
+    context_object_name = 'course'
     
     def test_func(self):
         course = self.get_object()
-        return self.request.user.teacher_profile == course.teacher
+        return self.request.user == course.teacher.user
     
-    def delete(self, request, *args, **kwargs):
-        messages.success(request, 'Course deleted successfully!')
-        return super().delete(request, *args, **kwargs)
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        course = self.get_object()
+        
+        # Get all modules with their lessons
+        modules = course.modules.all().prefetch_related('lessons').order_by('order')
+        context['modules'] = modules
+        
+        # Get pending enrollments
+        context['pending_enrollments'] = course.enrollments.filter(
+            status='pending'
+        ).select_related('student')
+        
+        # Get active students
+        context['active_students'] = course.enrollments.filter(
+            status='active'
+        ).select_related('student')
+        
+        # Add statistics
+        context['total_students'] = course.enrollments.count()
+        context['total_lessons'] = Lesson.objects.filter(module__course=course).count()
+        context['completed_lessons'] = LessonCompletion.objects.filter(
+            enrollment__course=course,
+            completed=True
+        ).count()
+        
+        return context
+class CourseCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
+    model = Course
+    form_class = CourseForm
+    template_name = 'courses/course_form.html'
 
+    def test_func(self):
+        return hasattr(self.request.user, 'teacher_profile')
+
+    def form_valid(self, form):
+        form.instance.teacher = self.request.user.teacher_profile
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse_lazy('courses:manage', kwargs={'slug': self.object.slug})
+
+class CourseUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
+    model = Course
+    form_class = CourseForm
+    template_name = 'courses/course_form.html'
+
+    def test_func(self):
+        course = self.get_object()
+        return self.request.user == course.teacher.user
+
+    def get_success_url(self):
+        return reverse_lazy('courses:detail', kwargs={'slug': self.object.slug})
+
+class CourseDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
+    model = Course
+    template_name = 'courses/course_confirm_delete.html'
+    success_url = reverse_lazy('courses:list')
+
+    def test_func(self):
+        course = self.get_object()
+        return self.request.user == course.teacher.user
+
+# Enrollment Views
+class PendingEnrollmentsView(LoginRequiredMixin, UserPassesTestMixin, ListView):
+    model = Enrollment
+    template_name = 'courses/pending_enrollments.html'
+    context_object_name = 'enrollments'
+    
+    def test_func(self):
+        return hasattr(self.request.user, 'teacher_profile')
+    
+    def get_queryset(self):
+        return Enrollment.objects.filter(
+            course__teacher__user=self.request.user,
+            status='pending'
+        ).select_related('student', 'course')
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['active_tab'] = 'pending_enrollments'
+        return context
+
+@require_http_methods(["POST"])
+@login_required
+def update_enrollment_status(request, enrollment_id):
+    try:
+        # Get the enrollment
+        enrollment = get_object_or_404(
+            Enrollment.objects.select_related('student', 'course', 'course__teacher__user'),
+            id=enrollment_id,
+            course__teacher__user=request.user
+        )
+        
+        # Parse JSON data
+        try:
+            data = json.loads(request.body)
+            new_status = data.get('status')
+        except json.JSONDecodeError:
+            return JsonResponse({'status': 'error', 'message': 'Invalid JSON'}, status=400)
+        
+        # Validate status
+        if new_status not in ['active', 'rejected']:
+            return JsonResponse({'status': 'error', 'message': 'Invalid status'}, status=400)
+        
+        # Update enrollment status
+        enrollment.status = new_status
+        enrollment.save()
+        
+        # Create notification for student if approved
+        if new_status == 'active':
+            Notification.objects.create(
+                user=enrollment.student,  # The student who gets notified
+                title="Enrollment Approved",
+                message=f"Your enrollment for {enrollment.course.title} has been approved!",
+                notification_type='enrollment_approved',
+                content_type=ContentType.objects.get_for_model(enrollment),
+                object_id=enrollment.id
+        )
+        
+        return JsonResponse({'status': 'success'})
+        
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
+@login_required
+def enroll_course(request, slug):
+    course = get_object_or_404(Course, slug=slug)
+    
+    # Check if user is a student
+    if not hasattr(request.user, 'student_profile'):
+        messages.error(request, "Seuls les étudiants peuvent s'inscrire aux cours.")
+        return redirect('courses:detail', slug=slug)
+    
+    # Check if already enrolled
+    existing_enrollment = Enrollment.objects.filter(
+        student=request.user,
+        course=course
+    ).first()
+    
+    if existing_enrollment:
+        if existing_enrollment.status == 'pending':
+            messages.info(request, "Votre demande d'inscription est en attente d'approbation.")
+        elif existing_enrollment.status == 'active':
+            messages.info(request, "Vous êtes déjà inscrit à ce cours.")
+        elif existing_enrollment.status == 'rejected':
+            messages.warning(request, "Votre demande d'inscription a été refusée.")
+        return redirect('courses:detail', slug=slug)
+    
+    # Create new enrollment
+    enrollment = Enrollment.objects.create(
+        student=request.user,
+        course=course,
+        status='pending'
+    )
+    
+    # Create notification for teacher
+    Notification.objects.create(
+        user=course.teacher.user,  # The recipient of the notification
+        title=f"New Enrollment Request",
+        message=f"{request.user.get_full_name()} wants to enroll in your course: {course.title}",
+        notification_type='enrollment_request',
+        content_type=ContentType.objects.get_for_model(Enrollment),
+        object_id=enrollment.id
+    )
+    
+    messages.success(request, "Votre demande d'inscription a été envoyée à l'enseignant.")
+    return redirect('courses:detail', slug=slug)
 # Module Views
-class ModuleCreateView(LoginRequiredMixin, CreateView):
+class ModuleCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     model = Module
     form_class = ModuleForm
     template_name = 'courses/module_form.html'
-    
+
+    def test_func(self):
+        course = get_object_or_404(Course, slug=self.kwargs['course_slug'])
+        return self.request.user == course.teacher.user
+
     def form_valid(self, form):
         course = get_object_or_404(Course, slug=self.kwargs['course_slug'])
         form.instance.course = course
         form.instance.order = course.modules.count() + 1
-        messages.success(self.request, 'Module created successfully!')
         return super().form_valid(form)
-    
+
     def get_success_url(self):
-        return reverse('courses:manage', kwargs={'slug': self.kwargs['course_slug']})
+        return reverse_lazy('courses:manage', kwargs={'slug': self.object.course.slug})
 
 class ModuleUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     model = Module
     form_class = ModuleForm
     template_name = 'courses/module_form.html'
-    
+
     def test_func(self):
         module = self.get_object()
-        return self.request.user.teacher_profile == module.course.teacher
-    
+        return self.request.user == module.course.teacher.user
+
     def get_success_url(self):
-        return reverse('courses:manage', kwargs={'slug': self.object.course.slug})
+        return reverse_lazy('courses:manage', kwargs={'slug': self.object.course.slug})
 
 class ModuleDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     model = Module
     template_name = 'courses/module_confirm_delete.html'
-    
+
     def test_func(self):
         module = self.get_object()
-        return self.request.user.teacher_profile == module.course.teacher
-    
-    def get_success_url(self):
-        return reverse('courses:manage', kwargs={'slug': self.object.course.slug})
+        return self.request.user == module.course.teacher.user
 
-def update_module_order(request):
-    if request.method == 'POST':
-        order = json.loads(request.body).get('order')
-        for item in order:
-            Module.objects.filter(id=item['id']).update(order=item['order'])
-        return JsonResponse({'status': 'success'})
-    return JsonResponse({'status': 'error'}, status=400)
+    def get_success_url(self):
+        return reverse_lazy('courses:manage', kwargs={'slug': self.object.course.slug})
 
 # Lesson Views
-class LessonCreateView(LoginRequiredMixin, CreateView):
+class LessonCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     model = Lesson
     form_class = LessonForm
     template_name = 'courses/lesson_form.html'
-    
+
+    def test_func(self):
+        module = get_object_or_404(Module, pk=self.kwargs['module_pk'])
+        return self.request.user == module.course.teacher.user
+
     def form_valid(self, form):
-        module = get_object_or_404(Module, id=self.kwargs['module_id'])
+        module = get_object_or_404(Module, pk=self.kwargs['module_pk'])
         form.instance.module = module
         form.instance.order = module.lessons.count() + 1
-        messages.success(self.request, 'Lesson created successfully!')
         return super().form_valid(form)
-    
+
     def get_success_url(self):
-        return reverse('courses:manage', kwargs={'slug': self.object.module.course.slug})
+        return reverse_lazy('courses:manage', kwargs={'slug': self.object.module.course.slug})
 
 class LessonUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     model = Lesson
     form_class = LessonForm
     template_name = 'courses/lesson_form.html'
-    
+
     def test_func(self):
         lesson = self.get_object()
-        return self.request.user.teacher_profile == lesson.module.course.teacher
-    
+        return self.request.user == lesson.module.course.teacher.user
+
     def get_success_url(self):
-        return reverse('courses:manage', kwargs={'slug': self.object.module.course.slug})
+        return reverse_lazy('courses:manage', kwargs={'slug': self.object.module.course.slug})
 
 class LessonDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     model = Lesson
     template_name = 'courses/lesson_confirm_delete.html'
-    
+
     def test_func(self):
         lesson = self.get_object()
-        return self.request.user.teacher_profile == lesson.module.course.teacher
-    
+        return self.request.user == lesson.module.course.teacher.user
+
     def get_success_url(self):
-        return reverse('courses:manage', kwargs={'slug': self.object.module.course.slug})
+        return reverse_lazy('courses:manage', kwargs={'slug': self.object.module.course.slug})
 
-def update_lesson_order(request):
-    if request.method == 'POST':
-        order = json.loads(request.body).get('order')
-        for item in order:
-            Lesson.objects.filter(id=item['id']).update(order=item['order'])
-        return JsonResponse({'status': 'success'})
-    return JsonResponse({'status': 'error'}, status=400)
+# Lesson Material Views
+class MaterialCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
+    model = LessonMaterial
+    form_class = LessonMaterialForm
+    template_name = 'courses/material_form.html'
 
-@require_http_methods(["POST"])
+    def test_func(self):
+        lesson = get_object_or_404(Lesson, pk=self.kwargs['lesson_id'])
+        return self.request.user == lesson.module.course.teacher.user
+
+    def form_valid(self, form):
+        lesson = get_object_or_404(Lesson, pk=self.kwargs['lesson_id'])
+        form.instance.lesson = lesson
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse_lazy('courses:lesson_detail', kwargs={'pk': self.object.lesson.id})
+
+class MaterialDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
+    model = LessonMaterial
+    template_name = 'courses/material_confirm_delete.html'
+
+    def test_func(self):
+        material = self.get_object()
+        return self.request.user == material.lesson.module.course.teacher.user
+
+    def get_success_url(self):
+        return reverse_lazy('courses:lesson_detail', kwargs={'pk': self.object.lesson.id})
+
+# API Views
 @login_required
-def update_enrollment_status(request, enrollment_id):
-    """
-    Vue API pour mettre à jour le statut d'une inscription
-    Utilisé pour accepter/refuser les demandes d'inscription
-    """
+@require_http_methods(["POST"])
+def update_lesson_order(request):
     try:
-        enrollment = get_object_or_404(Enrollment, id=enrollment_id)
-        
-        # Vérifier que l'utilisateur est bien l'enseignant du cours
-        if request.user.teacher_profile != enrollment.course.teacher:
-            raise PermissionDenied("Vous n'avez pas la permission de modifier cette inscription.")
-        
         data = json.loads(request.body)
-        new_status = data.get('status')
+        order_data = data.get('order', [])
         
-        # Valider le statut
-        valid_statuses = dict(Enrollment.ENROLLMENT_STATUS).keys()
-        if new_status not in valid_statuses:
-            return JsonResponse(
-                {'error': 'Statut invalide'}, 
-                status=400
+        for item in order_data:
+            lesson = get_object_or_404(
+                Lesson,
+                id=item.get('id'),
+                module__course__teacher__user=request.user
             )
+            lesson.order = item.get('order', 0)
+            lesson.save()
         
-        # Mettre à jour le statut
-        old_status = enrollment.status
-        enrollment.status = new_status
-        enrollment.save()
-        
-        # Créer une notification pour l'étudiant
-        if old_status != new_status:
-            if new_status == 'active':
-                title = f"Inscription acceptée - {enrollment.course.title}"
-                message = f"Votre demande d'inscription au cours '{enrollment.course.title}' a été acceptée."
-                notification_type = 'success'
-            elif new_status == 'rejected':
-                title = f"Inscription refusée - {enrollment.course.title}"
-                message = f"Votre demande d'inscription au cours '{enrollment.course.title}' a été refusée."
-                notification_type = 'warning'
-            else:
-                title = f"Mise à jour de votre inscription"
-                message = f"Le statut de votre inscription au cours '{enrollment.course.title}' a été mis à jour."
-                notification_type = 'info'
-            
-            # Créer la notification
-            Notification.objects.create(
-                user=enrollment.student,
-                title=title,
-                message=message,
-                notification_type=notification_type,
-                url=reverse('courses:detail', kwargs={'slug': enrollment.course.slug})
-            )
-        
-        return JsonResponse({
-            'status': 'success',
-            'new_status': enrollment.get_status_display(),
-            'new_status_class': 'success' if new_status == 'active' else 'warning' if new_status == 'pending' else 'danger'
-        })
-        
-    except json.JSONDecodeError:
-        return JsonResponse({'error': 'Données JSON invalides'}, status=400)
+        return JsonResponse({'status': 'success'})
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=400)
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
 
-# Add to courses/views.py
+@login_required
+@require_http_methods(["POST"])
+def update_module_order(request):
+    try:
+        data = json.loads(request.body)
+        order_data = data.get('order', [])
+        
+        for item in order_data:
+            module = get_object_or_404(
+                Module,
+                id=item.get('id'),
+                course__teacher__user=request.user
+            )
+            module.order = item.get('order', 0)
+            module.save()
+        
+        return JsonResponse({'status': 'success'})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+
 @login_required
 def mark_lesson_complete(request, lesson_id):
     """Mark a lesson as completed for the current student"""
     lesson = get_object_or_404(Lesson, id=lesson_id)
     
     if not hasattr(request.user, 'student_profile'):
-        return HttpResponseForbidden("Only students can complete lessons")
+        return JsonResponse({'status': 'error', 'message': 'Only students can complete lessons'}, status=403)
     
     enrollment = get_object_or_404(
         Enrollment,
-        student=request.user.student_profile,
-        course=lesson.module.course
+        student=request.user,
+        course=lesson.module.course,
+        status='active'
     )
     
     # Add the lesson to completed_lessons if not already there
-    if not enrollment.completed_lessons.filter(id=lesson_id).exists():
+    if lesson not in enrollment.completed_lessons.all():
         enrollment.completed_lessons.add(lesson)
-        messages.success(request, f'Marked "{lesson.title}" as completed!')
-    else:
-        messages.info(request, 'This lesson is already marked as completed')
+        return JsonResponse({'status': 'success', 'completed': True})
     
-    return redirect('courses:learn_lesson', 
-                   course_slug=lesson.module.course.slug,
-                   module_slug=lesson.module.slug,
-                   lesson_slug=lesson.slug)
+    return JsonResponse({'status': 'success', 'completed': False})

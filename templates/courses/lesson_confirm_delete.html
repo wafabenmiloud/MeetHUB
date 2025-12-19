@@ -1,26 +1,27 @@
-<!-- templates/courses/lesson_confirm_delete.html -->
-{% extends 'base.html' %}
+{% extends 'base/base.html' %}
+{% load static %}
 
 {% block content %}
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-md-8">
-            <div class="card">
+            <div class="card shadow">
                 <div class="card-header bg-danger text-white">
-                    <h2 class="mb-0">Delete Lesson</h2>
+                    <h4 class="mb-0">Delete Lesson</h4>
                 </div>
                 <div class="card-body">
-                    <p>Are you sure you want to delete the lesson "{{ object.title }}"?</p>
+                    <p class="lead">Are you sure you want to delete the lesson "{{ object.title }}"?</p>
+                    <p class="text-muted">This action cannot be undone.</p>
                     
                     <form method="post">
                         {% csrf_token %}
-                        <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
-                            <a href="{% url 'courses:manage' course_slug=module.course.slug %}" 
-                               class="btn btn-outline-secondary me-md-2">
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{% url 'courses:manage' slug=object.module.course.slug %}" 
+                               class="btn btn-secondary">
                                 Cancel
                             </a>
                             <button type="submit" class="btn btn-danger">
-                                Delete Lesson
+                                <i class="fas fa-trash-alt me-1"></i> Delete
                             </button>
                         </div>
                     </form>

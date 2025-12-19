@@ -5,6 +5,15 @@ from django.utils import timezone
 import os
 from .models import Course, Module, Lesson
 
+from .models import LessonMaterial
+
+class LessonMaterialForm(forms.ModelForm):
+    class Meta:
+        model = LessonMaterial
+        fields = ['title', 'file', 'file_type', 'description']
+        widgets = {
+            'description': forms.Textarea(attrs={'rows': 3}),
+        }
 class CourseForm(forms.ModelForm):
     class Meta:
         model = Course

@@ -8,9 +8,12 @@ def course_directory_path(instance, filename):
     return f'courses/course_{instance.id}/{filename}'
 
 def lesson_material_path(instance, filename):
-    # File will be uploaded to MEDIA_ROOT/courses/course_<course_id>/lesson_<lesson_id>/<filename>
-    return f'courses/course_{instance.module.course.id}/lesson_{instance.id}/{filename}'
-
+    """
+    Returns the file path for lesson materials
+    Format: courses/{course_slug}/module_{module_id}/lesson_{lesson_id}/{filename}
+    """
+    return f"courses/{instance.lesson.module.course.slug}/module_{instance.lesson.module.id}/lesson_{instance.lesson.id}/{filename}"
+    
 class Course(models.Model):
     title = models.CharField(max_length=200)
     slug = models.SlugField(unique=True, max_length=200)

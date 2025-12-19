@@ -9,9 +9,13 @@ urlpatterns = [
     path('login/', views.LoginView.as_view(), name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('register/', views.RegisterView.as_view(), name='register'),
+
+    path('users/', views.UserListView.as_view(), name='user_list'),
     
     # Profile
-    path('profile/', views.ProfileView.as_view(), name='profile'),
+    path('profile/<int:pk>/', views.ProfileView.as_view(), name='profile'),
+    path('profile/', views.ProfileView.as_view(), name='my_profile', kwargs={'pk': None}),
+    path('settings/', views.SettingsView.as_view(), name='settings'),
     
     # Password Management
     path('password/change/', views.CustomPasswordChangeView.as_view(), name='password_change'),

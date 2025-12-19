@@ -54,7 +54,7 @@ class CourseAdmin(admin.ModelAdmin):
 @admin.register(Module)
 class ModuleAdmin(admin.ModelAdmin):
     list_display = ('title', 'course', 'order', 'lesson_count')
-    list_filter = ('course', 'created_at')
+    list_filter = ('course',)
     search_fields = ('title', 'description', 'course__title')
     list_editable = ('order',)
     raw_id_fields = ('course',)
@@ -67,7 +67,7 @@ class ModuleAdmin(admin.ModelAdmin):
 @admin.register(Lesson)
 class LessonAdmin(admin.ModelAdmin):
     list_display = ('title', 'module_display', 'duration_minutes', 'materials_count', 'order')
-    list_filter = ('module__course', 'created_at')
+    list_filter = ('module__course',)
     search_fields = ('title', 'content', 'module__title')
     list_editable = ('order',)
     raw_id_fields = ('module', 'materials')
@@ -98,8 +98,14 @@ class LessonMaterialAdmin(admin.ModelAdmin):
     lesson_display.short_description = 'Lesson'
     
     def filesize_display(self, obj):
-        if obj.filesize == 0:
-            return "0 MB"
-        size_in_mb = obj.filesize / (1024 * 1024)
-        return f"{size_in_mb:.2f} MB"
+        if not obj.file:
+            return "No file"
+        try:
+            filesize = obj.file.size
+            if filesize == 0:
+                return "0 MB"
+            size_in_mb = filesize / (1024 * 1024)
+            return f"{size_in_mb:.2f} MB"
+        except (ValueError, OSError):
+            return "N/A"
     filesize_display.short_description = 'File Size'

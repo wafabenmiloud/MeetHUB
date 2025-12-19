@@ -19,7 +19,23 @@ from .forms import (
     CustomSetPasswordForm
 )
 from django.db import transaction
-
+from django.contrib.auth import get_user_model
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.views.generic import ListView
+class SettingsView(LoginRequiredMixin, TemplateView):
+    template_name = 'accounts/settings.html'
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['active_tab'] = 'settings'
+        return context
+class UserListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
+    model = get_user_model()
+    template_name = 'accounts/user_list.html'
+    context_object_name = 'users'
+    
+    def test_func(self):
+        return self.request.user.is_staff  # Only staff can view the user list
 # Authentication Views
 class LoginView(TemplateView):
     template_name = 'accounts/login.html'
@@ -110,30 +126,39 @@ class RegisterView(CreateView):
 
 # Profile Views
 @method_decorator(login_required, name='dispatch')
-class ProfileView(UpdateView):
+class ProfileView(LoginRequiredMixin, UpdateView):
     model = User
     form_class = UserProfileForm
     template_name = 'accounts/profile.html'
-    success_url = reverse_lazy('accounts:profile')
     
-    def get_object(self):
+    def get_success_url(self):
+        return reverse_lazy('accounts:profile', kwargs={'pk': self.object.pk}) if 'pk' in self.kwargs else reverse_lazy('accounts:my_profile')
+    
+    def get_object(self, queryset=None):
+        if 'pk' in self.kwargs:
+            return User.objects.get(pk=self.kwargs['pk'])
         return self.request.user
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        user = self.request.user
+        user = self.get_object()
         
-        # Add profile form based on user type
-        if hasattr(user, 'student_profile'):
-            context['profile_form'] = StudentProfileForm(
-                instance=user.student_profile,
-                prefix='student'
-            )
-        elif hasattr(user, 'teacher_profile'):
-            context['profile_form'] = TeacherProfileForm(
-                instance=user.teacher_profile,
-                prefix='teacher'
-            )
+        # Check if the current user is viewing their own profile
+        is_own_profile = (user == self.request.user)
+        context['is_own_profile'] = is_own_profile
+        
+        # Only show the profile form if it's the user's own profile
+        if is_own_profile:
+            if hasattr(user, 'student_profile'):
+                context['profile_form'] = StudentProfileForm(
+                    instance=user.student_profile,
+                    prefix='student'
+                )
+            elif hasattr(user, 'teacher_profile'):
+                context['profile_form'] = TeacherProfileForm(
+                    instance=user.teacher_profile,
+                    prefix='teacher'
+                )
         
         return context
     
@@ -191,7 +216,7 @@ class CustomPasswordChangeView(LoginRequiredMixin, TemplateView):
             form.save()
             update_session_auth_hash(request, form.user)
             messages.success(request, "Your password has been updated successfully!")
-            return redirect('accounts:profile')
+            return redirect('accounts:my_profile')
         return render(request, self.template_name, {'form': form})
 
 class CustomPasswordResetView(PasswordResetView):

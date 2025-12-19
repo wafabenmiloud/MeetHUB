@@ -1,5 +1,5 @@
 <!-- templates/courses/learn.html -->
-{% extends 'base.html' %}
+{% extends 'base/base.html' %}
 {% load static %}
 
 {% block content %}
@@ -17,13 +17,15 @@
                         <h6 class="mb-1">{{ module.title }}</h6>
                         <div class="list-group list-group-flush">
                             {% for lesson in module.lessons.all %}
-                            <a href="{% url 'courses:learn' course.slug module.slug lesson.slug %}" 
-                               class="list-group-item list-group-item-action {% if lesson == current_lesson %}active{% endif %}">
-                                {{ lesson.title }}
-                                {% if lesson in completed_lessons %}
-                                <span class="badge bg-success float-end">✓</span>
-                                {% endif %}
-                            </a>
+                       <a href="{% url 'courses:learn' course.slug %}?module={{ module.id }}&lesson={{ lesson.id }}" 
+   class="list-group-item list-group-item-action {% if lesson == current_lesson %}active{% endif %}"
+   data-module="{{ module.id }}"
+   data-lesson="{{ lesson.id }}">
+    {{ lesson.title }}
+    {% if lesson in completed_lessons %}
+    <span class="badge bg-success float-end">✓</span>
+    {% endif %}
+</a>
                             {% endfor %}
                         </div>
                     </div>
@@ -85,30 +87,9 @@
                     </div>
                     {% endif %}
                 </div>
-                <div class="card-footer d-flex justify-content-between">
-                    <div>
-                        {% if previous_lesson %}
-                        <a href="{% url 'courses:learn' course.slug previous_lesson.module.slug previous_lesson.slug %}" 
-                           class="btn btn-outline-primary">
-                            ← Previous
-                        </a>
-                        {% endif %}
-                    </div>
-                    <div>
-                        <form method="post" action="{% url 'courses:mark_lesson_complete' current_lesson.id %}" class="d-inline">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-success">
-                                Mark as Complete
-                            </button>
-                        </form>
-                        {% if next_lesson %}
-                        <a href="{% url 'courses:learn' course.slug next_lesson.module.slug next_lesson.slug %}" 
-                           class="btn btn-primary">
-                            Next →
-                        </a>
-                        {% endif %}
-                    </div>
-                </div>
+           <div class="card-footer d-flex justify-content-between">
+  
+</div>
             </div>
         </div>
     </div>

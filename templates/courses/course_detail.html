@@ -64,25 +64,33 @@
                     </li>
                 </ul>
 
-                {% if user.is_authenticated %}
-                    {% if enrolled %}
-                    <a href="{% url 'courses:learn' course.slug %}" class="btn btn-primary w-100 mb-2">
-                        Continue Learning
-                    </a>
-                    {% else %}
-                    <form action="{% url 'courses:enroll' course.slug %}" method="post">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-primary w-100 mb-2">
-                            Enroll Now
-                        </button>
-                    </form>
-                    {% endif %}
-                {% else %}
-                <a href="{% url 'accounts:login' %}?next={% url 'courses:detail' course.slug %}" 
-                   class="btn btn-primary w-100 mb-2">
-                    Login to Enroll
+               <div class="card-footer bg-transparent">
+    {% if user.is_authenticated %}
+        {% if is_enrolled %}
+            {% if enrollment.status == 'pending' %}
+                <button class="btn btn-warning" disabled>
+                    <i class="fas fa-clock"></i> Pending Approval
+                </button>
+            {% elif enrollment.status == 'active' %}
+                <a href="{% url 'courses:learn' course.slug %}" class="btn btn-primary">
+                    <i class="fas fa-play"></i> Continue Course
                 </a>
-                {% endif %}
+            {% elif enrollment.status == 'rejected' %}
+                <button class="btn btn-danger" disabled>
+                    <i class="fas fa-times-circle"></i> Enrollment Rejected
+                </button>
+            {% endif %}
+        {% else %}
+            <a href="{% url 'courses:enroll' course.slug %}" class="btn btn-primary">
+                <i class="fas fa-user-plus"></i> Enroll in Course
+            </a>
+        {% endif %}
+    {% else %}
+        <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="btn btn-primary">
+            <i class="fas fa-sign-in-alt"></i> Log in to Enroll
+        </a>
+    {% endif %}
+</div>
             </div>
         </div>
     </div>

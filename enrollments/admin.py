@@ -76,7 +76,9 @@ class EnrollmentAdmin(admin.ModelAdmin):
     days_since_enrollment.short_description = 'Days Enrolled'
     
     def progress_display(self, obj):
-        return f"{obj.progress}%"
+    # If you have a way to track progress, use that instead of 0
+    # For example: return f"{obj.calculate_progress()}%"
+        return "0%"  # Default value for now
     progress_display.short_description = 'Progress'
     
     # Custom actions

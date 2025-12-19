@@ -1,0 +1,141 @@
+<!-- pending_enrollments.html -->
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>Demandes d'inscription en attente</h2>
+    
+    {% if enrollments %}
+    <div class="table-responsive">
+        <table class="table table-hover mt-4">
+            <thead class="table-light">
+                <tr>
+                    <th>Étudiant</th>
+                    <th>Cours</th>
+                    <th>Date de la demande</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for enrollment in enrollments %}
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <img src="{{ enrollment.student.profile.image.url }}" 
+                                 class="rounded-circle me-2" 
+                                 width="40" 
+                                 height="40" 
+                                 alt="{{ enrollment.student.get_full_name }}">
+                            {{ enrollment.student.get_full_name }}
+                        </div>
+                    </td>
+                    <td>{{ enrollment.course.title }}</td>
+                    <td>{{ enrollment.enrolled_at|date:"d/m/Y H:i" }}</td>
+                    <td>
+                        <button class="btn btn-sm btn-success approve-btn" 
+                                data-enrollment-id="{{ enrollment.id }}">
+                            <i class="fas fa-check"></i> Approuver
+                        </button>
+                        <button class="btn btn-sm btn-danger reject-btn" 
+                                data-enrollment-id="{{ enrollment.id }}">
+                            <i class="fas fa-times"></i> Refuser
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="alert alert-info mt-4">
+        <i class="fas fa-info-circle me-2"></i>
+        Aucune demande d'inscription en attente.
+    </div>
+    {% endif %}
+</div>
+
+<script>
+// Function to get CSRF token from cookie
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function updateEnrollmentStatus(enrollmentId, status) {
+    fetch(`/courses/api/enrollments/${enrollmentId}/status/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': getCookie('csrftoken'),
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ status: status })
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => { throw err; });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.status === 'success') {
+            // Show success message and reload after a short delay
+            const message = status === 'active' ? 'Inscription approuvée avec succès' : 'Inscription refusée';
+            const toast = document.createElement('div');
+            toast.className = 'alert alert-success alert-dismissible fade show position-fixed top-0 end-0 m-3';
+            toast.role = 'alert';
+            toast.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            `;
+            document.body.appendChild(toast);
+            
+            // Auto-remove toast after 3 seconds
+            setTimeout(() => {
+                toast.remove();
+                window.location.reload();
+            }, 1500);
+        } else {
+            throw new Error(data.message || 'Erreur inconnue');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert(`Erreur: ${error.message || 'Une erreur est survenue'}`);
+    });
+}
+
+// Event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    // Approve button
+    document.querySelectorAll('.approve-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (confirm('Êtes-vous sûr de vouloir approuver cette inscription ?')) {
+                const enrollmentId = this.dataset.enrollmentId;
+                updateEnrollmentStatus(enrollmentId, 'active');
+            }
+        });
+    });
+
+    // Reject button
+    document.querySelectorAll('.reject-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (confirm('Êtes-vous sûr de vouloir refuser cette inscription ?')) {
+                const enrollmentId = this.dataset.enrollmentId;
+                updateEnrollmentStatus(enrollmentId, 'rejected');
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

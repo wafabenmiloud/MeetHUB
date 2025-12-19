@@ -138,20 +138,22 @@ class UserProfileForm(forms.ModelForm):
         self.fields['email'].disabled = True
         self.fields['profile_picture'].required = False
 
-    def clean_profile_picture(self):
-        picture = self.cleaned_data.get('profile_picture')
-        if picture:
+def clean_profile_picture(self):
+    picture = self.cleaned_data.get('profile_picture')
+    if picture:  # Check if a new file was uploaded
+        # For new uploads, we get a file object
+        if hasattr(picture, 'file'):  # It's a new file upload
             # File size validation (2MB max)
             if picture.size > 2 * 1024 * 1024:
                 raise forms.ValidationError("Image file too large (max 2MB)")
             
             # File type validation
             valid_types = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
-            if picture.content_type not in valid_types:
+            if hasattr(picture, 'content_type') and picture.content_type not in valid_types:
                 raise forms.ValidationError(
                     "Unsupported image format. Please upload a JPEG, PNG, GIF, or WebP image."
                 )
-        return picture
+    return picture
     
 
 class StudentProfileForm(forms.ModelForm):

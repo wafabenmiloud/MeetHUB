@@ -8,6 +8,8 @@
         <div class="col-lg-6">
             <h1 class="display-4 fw-bold mb-4">Learn New Skills Online</h1>
             <p class="lead mb-4">Find the perfect course for you and start learning today. Join thousands of students already learning with us.</p>
+              {% if user.is_student %}
+
             <div class="d-grid gap-2 d-md-flex">
                 <a href="{% url 'courses:list' %}" class="btn btn-primary btn-lg px-4 me-md-2">
                     Browse Courses
@@ -18,6 +20,7 @@
                 </a>
                 {% endif %}
             </div>
+            {%endif %}
         </div>
         <div class="col-lg-6">
             <img src="{% static 'images/bg.png' %}" alt="Learning" class="img-fluid rounded ">
@@ -65,7 +68,7 @@
         </div>
     </div>
 </section>
-
+  {% if user.is_student %}
 <section class="py-5">
     <div class="container">
         <div class="row justify-content-center">
@@ -74,10 +77,11 @@
                 <p class="lead mb-4">Join thousands of students already learning with us.</p>
                 <a href="{% if user.is_authenticated %}{% url 'courses:list' %}{% else %}{% url 'accounts:register' %}{% endif %}" 
                    class="btn btn-primary btn-lg">
-                    {% if user.is_authenticated %}Browse Courses{% else %}Get Started Now{% endif %}
+                    {% if user.is_authenticated %}Browse Courses{% else %}Get Started Now {%endif %}
                 </a>
             </div>
         </div>
     </div>
 </section>
+{%endif %}
 {% endblock %}
